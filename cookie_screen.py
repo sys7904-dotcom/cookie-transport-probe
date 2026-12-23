@@ -39,13 +39,19 @@ st.html("""
 (() => {
  const root=document.getElementById("transport-lab"), out=root.querySelector("output");
  const buttons=root.querySelectorAll("button");
+ // Community Cloud serves the app below /~/+/ ; local runs serve it at /.
+ // No less-than sign in this script: the HTML sanitizer drops scripts containing one.
+ const at=location.pathname.indexOf("/~/+/");
+ const base=at===-1?"/":location.pathname.slice(0,at+5);
  async function request(op) {
-   const res=await fetch("/cookie-lab/"+op,{method:"POST",cache:"no-store",
+   const res=await fetch(base+"cookie-lab/"+op,{method:"POST",cache:"no-store",
      credentials:"same-origin",mode:"same-origin",redirect:"error",headers:{"X-Cookie-Probe":"1"}});
    if(res.status===409) throw Error("exists");
-   if(!res.ok) throw Error();
+   const type=res.headers.get("content-type")||"";
+   if(!type.startsWith("application/json")) throw Error("HTTP "+res.status+" · JSON 아님");
    const data=await res.json();
-   if(data.ok!==true || typeof data.result!=="string") throw Error();
+   if(!res.ok || data.ok!==true || typeof data.result!=="string")
+     throw Error("HTTP "+res.status+(typeof data.why==="string"?" · "+data.why:""));
    return data.result;
  }
  async function check(op) {
@@ -62,7 +68,7 @@ st.html("""
        (op==="brief"?"\\n5초 뒤 HTTP 재확인을 누르세요.":"");
    } catch(err) {
      out.textContent=msg+(err.message==="exists"?"이미 시험 쿠키가 있습니다. 덮어쓰지 않았습니다.":
-       "요청 실패 · HTTPS 주소, 접속 권한 또는 서버 경로를 확인하세요.");
+       "요청 실패 · "+(err.message||"연결 오류")+" · HTTPS 주소, 접속 권한 또는 서버 경로를 확인하세요.");
    } finally {buttons.forEach(x=>x.disabled=false);}
  }
  for(const b of buttons) b.onclick=()=>check(b.dataset.op);

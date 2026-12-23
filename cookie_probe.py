@@ -34,17 +34,40 @@ def inspect_pair(cookies):
     return "일치 · " + "-".join(code[i:i+4] for i in range(0, 16, 4))
 
 
+HOST = r"[A-Za-z0-9.-]+(?::[0-9]{1,5})?"
+
+
+def public_hosts(request):
+    """Host from the browser, plus the single host a front relay reports in X-Forwarded-Host."""
+    hosts = list(request.headers.getlist("host"))
+    forwarded = request.headers.getlist("x-forwarded-host")
+    if len(forwarded) == 1:
+        hosts.append(forwarded[0].split(",")[0].strip())
+    return [h for h in hosts if re.fullmatch(HOST, h)]
+
+
+def refusal(request):
+    """Reason code only. No header value is echoed back."""
+    if len(request.headers.getlist("host")) != 1:
+        return "host"
+    origins = request.headers.getlist("origin")
+    if len(origins) != 1 or origins[0] not in ["https://" + h for h in public_hosts(request)]:
+        return "origin"
+    if request.headers.get("sec-fetch-site", "same-origin") != "same-origin":
+        return "fetch-site"
+    if request.headers.getlist("x-cookie-probe") != ["1"]:
+        return "header"
+    if request.scope["query_string"]:
+        return "query"
+    return ""
+
+
 async def probe(request):
     if request.method != "POST":
         return JSONResponse({"ok": False}, status_code=405, headers={**HEADERS, "Allow": "POST"})
-    host = request.headers.get("host", "")
-    if (not re.fullmatch(r"[A-Za-z0-9.-]+(?::[0-9]{1,5})?", host)
-            or request.headers.getlist("origin") != ["https://" + host]
-            or request.headers.getlist("host") != [host]
-            or request.headers.get("sec-fetch-site", "same-origin") != "same-origin"
-            or request.headers.getlist("x-cookie-probe") != ["1"]
-            or request.scope["query_string"]):
-        return JSONResponse({"ok": False}, status_code=403, headers=HEADERS)
+    why = refusal(request)
+    if why:
+        return JSONResponse({"ok": False, "why": why}, status_code=403, headers=HEADERS)
     action = request.path_params["action"]
     if action not in ("issue", "brief", "delete", "state"):
         return JSONResponse({"ok": False}, status_code=404, headers=HEADERS)
