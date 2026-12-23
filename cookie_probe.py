@@ -57,12 +57,21 @@ def refusal(request):
         return "fetch-site"
     if request.headers.getlist("x-cookie-probe") != ["1"]:
         return "header"
-    if request.scope["query_string"]:
+    # A front relay may hand over an ASGI scope without query_string; a missing key means no query.
+    if request.scope.get("query_string", b""):
         return "query"
     return ""
 
 
 async def probe(request):
+    try:
+        return await handle(request)
+    except Exception as error:  # Exception type only; no values or headers are returned.
+        return JSONResponse({"ok": False, "why": "server:" + type(error).__name__},
+                            status_code=500, headers=HEADERS)
+
+
+async def handle(request):
     if request.method != "POST":
         return JSONResponse({"ok": False}, status_code=405, headers={**HEADERS, "Allow": "POST"})
     why = refusal(request)
