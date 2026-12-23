@@ -55,7 +55,10 @@ def refusal(request):
         return "origin"
     if request.headers.get("sec-fetch-site", "same-origin") != "same-origin":
         return "fetch-site"
-    if request.headers.getlist("x-cookie-probe") != ["1"]:
+    # A JSON content type makes any cross-site fetch a preflighted request, which this route never
+    # approves. (A custom X- header did the same locally, but the Cloud relay drops such headers.)
+    kinds = request.headers.getlist("content-type")
+    if len(kinds) != 1 or kinds[0].split(";")[0].strip().lower() != "application/json":
         return "header"
     # A front relay may hand over an ASGI scope without query_string; a missing key means no query.
     if request.scope.get("query_string", b""):

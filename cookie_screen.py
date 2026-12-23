@@ -45,7 +45,7 @@ st.html("""
  const base=at===-1?"/":location.pathname.slice(0,at+5);
  async function request(op) {
    const res=await fetch(base+"cookie-lab/"+op,{method:"POST",cache:"no-store",
-     credentials:"same-origin",mode:"same-origin",redirect:"error",headers:{"X-Cookie-Probe":"1"}});
+     credentials:"same-origin",mode:"same-origin",redirect:"error",headers:{"Content-Type":"application/json"},body:"{}"});
    if(res.status===409) throw Error("exists");
    const type=res.headers.get("content-type")||"";
    if(!type.startsWith("application/json")) throw Error("HTTP "+res.status+" · JSON 아님");
