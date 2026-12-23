@@ -44,7 +44,7 @@ st.html("""
  const at=location.pathname.indexOf("/~/+/");
  const base=at===-1?"/":location.pathname.slice(0,at+5);
  async function request(op) {
-   const res=await fetch(base+"cookie-lab/"+op,{method:"PUT",cache:"no-store",
+   const res=await fetch(base+"cookie-lab/"+op,{method:"POST",cache:"no-store",
      credentials:"same-origin",mode:"same-origin",redirect:"error",headers:{"X-Cookie-Probe":"1"}});
    if(res.status===409) throw Error("exists");
    const type=res.headers.get("content-type")||"";
