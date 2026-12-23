@@ -71,9 +71,14 @@ async def probe(request):
                             status_code=500, headers=HEADERS)
 
 
+# Community Cloud's front relay answers every POST to this route with its own HTTP 500 before
+# the app responds, while PUT passes through. Both are accepted; the screen uses PUT.
+METHODS = ("PUT", "POST")
+
+
 async def handle(request):
-    if request.method != "POST":
-        return JSONResponse({"ok": False}, status_code=405, headers={**HEADERS, "Allow": "POST"})
+    if request.method not in METHODS:
+        return JSONResponse({"ok": False}, status_code=405, headers={**HEADERS, "Allow": ", ".join(METHODS)})
     why = refusal(request)
     if why:
         return JSONResponse({"ok": False, "why": why}, status_code=403, headers=HEADERS)
